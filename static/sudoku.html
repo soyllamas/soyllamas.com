@@ -77,12 +77,16 @@ h1, h2, p { margin: 0 }
 h1, h2 { font-weight: 800; letter-spacing: -.06em; text-wrap: balance }
 p { text-wrap: pretty }
 main {
-  --side: clamp(396px, min(56.5vw, 100svh - 96px), 576px);
+  /* Whole-pixel squares keep every grid line sharp and evenly spaced. */
+  --room: clamp(396px, min(56.5vw, 100svh - 96px), 576px);
+  --square: round(down, (var(--room) - 4 * var(--frame) - 6px) / 9, 1px);
+  --side: calc(9 * var(--square) + 4 * var(--frame) + 6px);
   --rail: calc(var(--side) * .535);
   --pad-gap: clamp(9px, var(--side) * .023, 13px);
   --radius: 6px;
   --depth: 3px;
   --frame: 3px;
+  --lift: 6px;
   --action-height: clamp(44px, var(--side) * .094, 54px);
   user-select: none;
   -webkit-user-select: none;
@@ -140,47 +144,50 @@ i:nth-child(3) { height: 100% }
 [data-level="0"] i:not(:first-child), [data-level="1"] i:last-child,
 [data-act=easy] i:not(:first-child), [data-act=medium] i:last-child { opacity: .24 }
 
+/* The plate's larger radius shares a center with the board corner, so the visible band stays even. */
+main::before {
+  content: "";
+  grid-area: board;
+  z-index: -1;
+  translate: var(--lift) var(--lift);
+  border-radius: calc(var(--radius) + var(--lift));
+  background: var(--shadow);
+}
+main:has(.cell:focus-visible)::before { background: var(--blue) }
+
 /* Every cell has a real focus target. Grid boundaries stay put during motion. */
 #paper {
   grid-area: board;
   position: relative;
   display: grid;
-  background: var(--tile);
+  background: var(--ink);
+  border: var(--frame) solid var(--ink);
   border-radius: var(--radius);
-  box-shadow: 6px 6px 0 var(--shadow);
   overflow: hidden;
   container-type: inline-size;
 }
 #board, #cover { grid-area: 1/1; position: relative }
-#board { display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)) }
-#board::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: var(--frame) solid var(--ink);
-  border-radius: var(--radius);
-  pointer-events: none;
-  z-index: 3;
-}
-[role=row] { position: relative; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); min-height: 0 }
+[role=row] { display: flex }
 .cell {
-  min-width: 0;
-  min-height: 0;
+  box-sizing: content-box;
+  flex: none;
+  width: var(--square);
+  height: var(--square);
+  border: 0 solid var(--hair);
   background: var(--cell);
   transition: none;
-  font-size: 5.75cqi;
+  font-size: calc(var(--square) * .54);
   font-weight: 700;
   line-height: 1;
   border-radius: 0;
   font-variant-numeric: tabular-nums;
 }
-.cell::after, [role=row]::after { content: ""; position: absolute; pointer-events: none; z-index: 2 }
-.cell:not(:last-child)::after { right: 0; top: 0; bottom: 0; width: 1px; background: var(--hair) }
-.cell:nth-child(3n):not(:last-child)::after { width: var(--frame); right: -1px; background: var(--ink) }
-[role=row]:not(:last-child)::after { left: 0; right: 0; bottom: 0; height: 1px; background: var(--hair) }
-[role=row]:nth-child(3n):not(:last-child)::after { height: var(--frame); bottom: -1px; background: var(--ink) }
+/* Thin lines stay inside each box. The gaps between boxes reveal the frame color. */
+.cell:not(:nth-child(3n)) { border-right-width: 1px }
+[role=row]:not(:nth-child(3n)) .cell { border-bottom-width: 1px }
+.cell:nth-child(3n):not(:last-child) { margin-right: var(--frame) }
+[role=row]:nth-child(3n):not(:last-child) { margin-bottom: var(--frame) }
 .cell:focus-visible { outline: none }
-#paper:has(.cell:focus-visible) { box-shadow: 5px 5px 0 var(--blue) }
 .glyph {
   position: absolute;
   inset: 0;
@@ -283,9 +290,7 @@ main[data-panel="4"] #tools { justify-content: center }
   position: absolute;
   inset: 0;
   z-index: 4;
-  border-radius: inherit;
   background: var(--tile);
-  box-shadow: inset 0 0 0 var(--frame) var(--ink);
 }
 #cover p { color: var(--quiet); font-size: clamp(12px,3.5cqi,15px); letter-spacing: -.02em }
 #chooser, #paused { gap: 2.8cqi; text-align: center; width: 100%; height: 100%; padding-inline: 5% }
@@ -335,9 +340,10 @@ h2 { font-size: clamp(29px,8.5cqi,48px); line-height: 1.1 }
 }
 @media (max-width:699px) and (min-height:465px), (max-width:559px), (orientation:portrait) and (max-width:920px) {
   main {
-    --side: min(100vw - 28px, max(292px,(100svh - 210px) / 1.11), 548px);
+    --room: min(100vw - 28px, max(292px,(100svh - 210px) / 1.11), 548px);
     --action-height: 48px;
     --depth: 2px;
+    --lift: 4px;
     grid-template-columns: 1fr auto;
     grid-template-rows: minmax(34px,auto) var(--side) clamp(60px,var(--side) * .15 + 4px,70px) var(--action-height);
     grid-template-areas: "brand status" "board board" "controls controls" "action action";
@@ -350,7 +356,6 @@ h2 { font-size: clamp(29px,8.5cqi,48px); line-height: 1.1 }
   h1 { font-size: calc(var(--side) * .092) }
   #status { border: none; gap: 10px; font-size: 14px }
   .level { padding: 4px 9px }
-  #paper { box-shadow: 4px 4px 0 var(--shadow) }
   #clock { margin-inline-start: 0 }
   #clock svg, #bars { display: none }
   #pause { margin-inline-start: -3px }
@@ -396,7 +401,7 @@ h2 { font-size: clamp(29px,8.5cqi,48px); line-height: 1.1 }
 @media (min-width:560px) and (max-height:464px) {
   body { padding-block: 10px }
   main {
-    --side: min(100svh - 24px, 100vw - 274px);
+    --room: min(100svh - 24px, 100vw - 274px);
     --rail: clamp(210px, 100vw - var(--side) - 100px, 248px);
     --action-height: 41px;
     --pad-gap: 7px;
